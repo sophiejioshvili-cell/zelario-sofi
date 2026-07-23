@@ -1,22 +1,38 @@
 "use client"
 
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type ReactNode } from "react"
+import { useRouter } from "next/navigation"
+import { toast } from "sonner"
 import { gsap } from "gsap"
 import { ScrollTrigger } from "gsap/ScrollTrigger"
 import { shouldAnimate } from "@/lib/is-dev"
 import { Gift, Award, Star, Zap, ChevronRight } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
+import { cn } from "@/lib/utils"
+import { useAuth } from "@/hooks/useAuth"
+import { USER_ROUTES } from "@/routes"
 
 gsap.registerPlugin(ScrollTrigger)
 
-const rewards = [
+type Reward = {
+    title: string
+    description: string
+    icon: ReactNode
+    color: string
+    border: string
+    /** Route to open on click. Cards without an action stay inert. */
+    action?: string
+}
+
+const rewards: Reward[] = [
     {
         title: "Daily Login Bonus",
         description: "Earn 10 XP daily just for checking in.",
         icon: <Gift className="w-8 h-8 text-purple-400" />,
         color: "from-purple-500/20 to-indigo-500/20",
         border: "group-hover:border-purple-500/50",
+        action: USER_ROUTES.REWARDS_DAILY_LOGIN,
     },
     {
         title: "Trading Milestones",
@@ -44,6 +60,22 @@ const rewards = [
 export default function RewardsSection() {
     const sectionRef = useRef<HTMLElement>(null)
     const cardsRef = useRef<HTMLDivElement>(null)
+    const router = useRouter()
+    const { isAuthenticated } = useAuth()
+
+    // Auth gate for actionable reward cards: signed-in users go to the reward
+    // page; everyone else is routed to sign in and returned here afterwards.
+    const handleRewardClick = (action?: string) => {
+        if (!action) return
+        if (!isAuthenticated) {
+            toast.info("Sign in to claim your Daily Login Bonus", {
+                description: "Connect your wallet to continue.",
+            })
+            router.push(`${USER_ROUTES.LOGIN}?redirect=${encodeURIComponent(action)}`)
+            return
+        }
+        router.push(action)
+    }
 
     useEffect(() => {
         if (!shouldAnimate) return
@@ -100,28 +132,53 @@ export default function RewardsSection() {
                 </div>
 
                 <div ref={cardsRef} className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-12">
-                    {rewards.map((reward, index) => (
-                        <Card
-                            key={index}
-                            className={`reward-card group bg-gray-900/50 backdrop-blur-sm border-gray-800 transition-all duration-300 hover:transform hover:-translate-y-2 hover:shadow-2xl ${reward.border}`}
-                        >
-                            <CardContent className="p-6 h-full flex flex-col items-center text-center relative overflow-hidden">
-                                <div className={`absolute inset-0 bg-gradient-to-br ${reward.color} opacity-0 group-hover:opacity-100 transition-opacity duration-500`} />
+                    {rewards.map((reward, index) => {
+                        const isActionable = Boolean(reward.action)
+                        return (
+                            <Card
+                                key={index}
+                                onClick={() => handleRewardClick(reward.action)}
+                                role={isActionable ? "button" : undefined}
+                                tabIndex={isActionable ? 0 : undefined}
+                                aria-label={isActionable ? `${reward.title} — open and claim` : undefined}
+                                onKeyDown={(e) => {
+                                    if (isActionable && (e.key === "Enter" || e.key === " ")) {
+                                        e.preventDefault()
+                                        handleRewardClick(reward.action)
+                                    }
+                                }}
+                                className={cn(
+                                    "reward-card group bg-gray-900/50 backdrop-blur-sm border-gray-800 transition-all duration-300 hover:transform hover:-translate-y-2 hover:shadow-2xl",
+                                    reward.border,
+                                    isActionable &&
+                                        "cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-500/60"
+                                )}
+                            >
+                                <CardContent className="p-6 h-full flex flex-col items-center text-center relative overflow-hidden">
+                                    <div className={`absolute inset-0 bg-gradient-to-br ${reward.color} opacity-0 group-hover:opacity-100 transition-opacity duration-500`} />
 
-                                <div className="relative z-10 bg-gray-900 p-4 rounded-full mb-6 group-hover:bg-gray-800 transition-colors">
-                                    {reward.icon}
-                                </div>
+                                    <div className="relative z-10 bg-gray-900 p-4 rounded-full mb-6 group-hover:bg-gray-800 transition-colors">
+                                        {reward.icon}
+                                    </div>
 
-                                <h3 className="relative z-10 text-xl font-bold text-white mb-3 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-gray-300">
-                                    {reward.title}
-                                </h3>
+                                    <h3 className="relative z-10 text-xl font-bold text-white mb-3 group-hover:text-transparent group-hover:bg-clip-text group-hover:bg-gradient-to-r group-hover:from-white group-hover:to-gray-300">
+                                        {reward.title}
+                                    </h3>
 
-                                <p className="relative z-10 text-gray-400 text-sm leading-relaxed">
-                                    {reward.description}
-                                </p>
-                            </CardContent>
-                        </Card>
-                    ))}
+                                    <p className="relative z-10 text-gray-400 text-sm leading-relaxed">
+                                        {reward.description}
+                                    </p>
+
+                                    {isActionable && (
+                                        <span className="relative z-10 mt-4 inline-flex items-center gap-1 text-sm font-medium text-purple-300 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                                            Claim now
+                                            <ChevronRight className="w-4 h-4" />
+                                        </span>
+                                    )}
+                                </CardContent>
+                            </Card>
+                        )
+                    })}
                 </div>
 
                 <div className="text-center reward-header opacity-0">

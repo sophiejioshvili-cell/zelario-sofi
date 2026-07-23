@@ -15,6 +15,9 @@ export const USER_ROUTES = {
   QUESTS: '/user/quests',
   PROFILE_POINTS: '/my-profile/points',
 
+  // Rewards
+  REWARDS_DAILY_LOGIN: '/rewards/daily-login',
+
   // community
   COMMUNITY: '/user/community',
   COMMUNITY_EXPLORE: '/user/community/explore',
